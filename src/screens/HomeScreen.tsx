@@ -14,7 +14,7 @@ import {Hint} from '../components/Hint';
 import {Alias} from '../types';
 
 export function HomeScreen() {
-  const {aliases, shellFile, loading, status, addAlias, editAlias, deleteAlias} =
+  const {aliases, shellFile, loading, isSaving, status, addAlias, editAlias, deleteAlias} =
     useAliases();
   const [editingAlias, setEditingAlias] = useState<Alias | null>(null);
 
@@ -33,8 +33,8 @@ export function HomeScreen() {
     }
   };
 
-  const handleEdit = (id: string, name: string, command: string) => {
-    editAlias(id, name, command);
+  const handleEdit = async (id: string, name: string, command: string) => {
+    await editAlias(id, name, command);
     setEditingAlias(null);
   };
 
@@ -57,6 +57,7 @@ export function HomeScreen() {
 
         <AliasForm
           editingAlias={editingAlias}
+          isSaving={isSaving}
           onAdd={addAlias}
           onEdit={handleEdit}
           onCancel={() => setEditingAlias(null)}

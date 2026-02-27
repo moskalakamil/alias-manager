@@ -4,17 +4,18 @@ import {Alias} from '../types';
 
 interface Props {
   editingAlias: Alias | null;
-  onAdd: (name: string, command: string) => boolean;
-  onEdit: (id: string, name: string, command: string) => void;
+  isSaving: boolean;
+  onAdd: (name: string, command: string) => Promise<boolean>;
+  onEdit: (id: string, name: string, command: string) => Promise<void>;
   onCancel: () => void;
 }
 
-export function AliasForm({editingAlias, onAdd, onEdit, onCancel}: Props) {
+export function AliasForm({editingAlias, isSaving, onAdd, onEdit, onCancel}: Props) {
   const [name, setName] = useState('');
   const [command, setCommand] = useState('');
   const commandRef = useRef<TextInput>(null);
   const isEditing = editingAlias !== null;
-  const canSubmit = name.trim().length > 0 && command.trim().length > 0;
+  const canSubmit = !isSaving && name.trim().length > 0 && command.trim().length > 0;
 
   useEffect(() => {
     if (editingAlias) {
@@ -26,14 +27,14 @@ export function AliasForm({editingAlias, onAdd, onEdit, onCancel}: Props) {
     }
   }, [editingAlias]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!canSubmit) {
       return;
     }
     if (isEditing) {
-      onEdit(editingAlias!.id, name.trim(), command.trim());
+      await onEdit(editingAlias!.id, name.trim(), command.trim());
     } else {
-      const ok = onAdd(name.trim(), command.trim());
+      const ok = await onAdd(name.trim(), command.trim());
       if (ok) {
         setName('');
         setCommand('');

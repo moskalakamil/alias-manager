@@ -6,12 +6,14 @@ import {parseAliases, applySection} from '../utils/aliasParser';
 type State = {
   aliases: Alias[];
   loading: boolean;
+  isSaving: boolean;
   status: Status | null;
 };
 
 type Action =
   | {type: 'LOADED'; aliases: Alias[]}
   | {type: 'SET_ALIASES'; aliases: Alias[]}
+  | {type: 'SET_SAVING'; isSaving: boolean}
   | {type: 'SET_STATUS'; status: Status | null};
 
 function reducer(state: State, action: Action): State {
@@ -20,6 +22,8 @@ function reducer(state: State, action: Action): State {
       return {...state, loading: false, aliases: action.aliases};
     case 'SET_ALIASES':
       return {...state, aliases: action.aliases};
+    case 'SET_SAVING':
+      return {...state, isSaving: action.isSaving};
     case 'SET_STATUS':
       return {...state, status: action.status};
   }
@@ -40,9 +44,10 @@ function getShellFilePath(): string {
 export function useAliases() {
   const shellFile = useMemo(() => getShellFilePath(), []);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [{aliases, loading, status}, dispatch] = useReducer(reducer, {
+  const [{aliases, loading, isSaving, status}, dispatch] = useReducer(reducer, {
     aliases: [],
     loading: true,
+    isSaving: false,
     status: null,
   });
 
@@ -72,39 +77,42 @@ export function useAliases() {
   };
 
   const persist = async (updated: Alias[]) => {
+    dispatch({type: 'SET_SAVING', isSaving: true});
     try {
       const current = await readFile(shellFile, 'utf8').catch(() => '');
       await writeFile(shellFile, applySection(current, updated), 'utf8');
       showStatus('Saved — run `source ~/.zshrc` to apply');
     } catch (e) {
       showStatus(`Error writing to ~/.zshrc: ${String(e)}`, false);
+    } finally {
+      dispatch({type: 'SET_SAVING', isSaving: false});
     }
   };
 
-  const addAlias = (name: string, command: string): boolean => {
+  const addAlias = async (name: string, command: string): Promise<boolean> => {
     if (aliases.some(a => a.name === name)) {
       showStatus(`Alias "${name}" already exists`, false);
       return false;
     }
     const updated = [...aliases, {id: Date.now().toString(), name, command}];
     dispatch({type: 'SET_ALIASES', aliases: updated});
-    persist(updated);
+    await persist(updated);
     return true;
   };
 
-  const editAlias = (id: string, name: string, command: string) => {
+  const editAlias = async (id: string, name: string, command: string) => {
     const updated = aliases.map(a =>
       a.id === id ? {...a, name, command} : a,
     );
     dispatch({type: 'SET_ALIASES', aliases: updated});
-    persist(updated);
+    await persist(updated);
   };
 
-  const deleteAlias = (id: string) => {
+  const deleteAlias = async (id: string) => {
     const updated = aliases.filter(a => a.id !== id);
     dispatch({type: 'SET_ALIASES', aliases: updated});
-    persist(updated);
+    await persist(updated);
   };
 
-  return {aliases, shellFile, loading, status, addAlias, editAlias, deleteAlias};
+  return {aliases, shellFile, loading, isSaving, status, addAlias, editAlias, deleteAlias};
 }
